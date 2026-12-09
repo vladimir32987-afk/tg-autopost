@@ -1,0 +1,32 @@
+name: refresh-threads-token
+# Продлевает токен Threads (живёт 60 дней) раз в неделю и записывает новый в секрет THREADSTOKEN.
+# Нужен секрет GH_PAT: fine-grained токен GitHub с доступом к этому репозиторию и правом Secrets: Read and write.
+on:
+  schedule:
+    - cron: "17 3 * * 1"   # каждый понедельник в 10:17 по UTC+7
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Продлить токен Threads
+        env:
+          THREADS_TOKEN: ${{ secrets.THREADSTOKEN }}
+          GH_TOKEN: ${{ secrets.GH_PAT }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if [ -z "${GH_TOKEN:-}" ]; then echo "Нет секрета GH_PAT"; exit 1; fi
+          resp=$(curl -sS -G "https://graph.threads.net/refresh_access_token" \
+            --data-urlencode "grant_type=th_refresh_token" \
+            --data-urlencode "access_token=${THREADS_TOKEN}")
+          new=$(echo "$resp" | jq -r '.access_token // empty')
+          if [ -z "$new" ]; then
+            echo "Threads не вернул токен:"; echo "$resp" | jq -c '.error // .' ; exit 1
+          fi
+          echo "::add-mask::$new"
+          days=$(echo "$resp" | jq -r '(.expires_in // 0) / 86400 | floor')
+          gh secret set THREADSTOKEN --repo "$REPO" --body "$new"
+          echo "Токен продлён, действует ещё ${days} дн."

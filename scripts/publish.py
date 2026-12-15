@@ -117,6 +117,8 @@ def main():
     for d in sorted(POSTS.iterdir()):
         if not d.is_dir() or d.name.startswith("_") or (d / ".published").exists():
             continue
+        if not (d / "text.md").exists() and not any(p.suffix.lower() in IMG | VID for p in d.iterdir()):
+            continue  # только для Threads (вопросы), в Telegram не публикуем
         m = NAME_RE.match(d.name)
         if not m:
             print(f"пропуск {d.name}: имя не по формату YYYY-MM-DD_HHMM_название")

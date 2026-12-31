@@ -63,7 +63,22 @@ def to_html(text):
             return _h.escape(l, quote=False)
         url = m[2] if m[2].startswith("http") else "https://" + m[2]
         return f'{ICONS[m[1].lower()]} <a href="{_h.escape(url)}">{m[1]}</a>'
-    return "\n".join(line(l) for l in text.split("\n"))
+    # блоки между строками ``` уходят как <pre>: в Telegram их можно скопировать одним нажатием
+    out, code = [], None
+    for l in text.split("\n"):
+        if l.strip() == "```":
+            if code is None:
+                code = []
+            else:
+                out.append("<pre>" + _h.escape("\n".join(code), quote=False) + "</pre>")
+                code = None
+        elif code is not None:
+            code.append(l)
+        else:
+            out.append(line(l))
+    if code is not None:  # незакрытый блок: публикуем как обычный текст
+        out += ["```"] + [line(l) for l in code]
+    return "\n".join(out)
 
 
 def publish(folder):

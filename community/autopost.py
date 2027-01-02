@@ -30,7 +30,7 @@ def due_posts(root, now, max_late_hours=48):
         raise ValueError("now must be timezone-aware")
     due = []
     for folder in root.iterdir():
-        if folder.is_symlink() or not folder.is_dir() or (folder / ".published").exists():
+        if folder.is_symlink() or not folder.is_dir() or os.path.lexists(folder / ".published"):
             continue
         match = NAME.fullmatch(folder.name)
         if not match:
@@ -119,19 +119,22 @@ def run(root, now, send=False, token="", chat_id="", max_late_hours=48, request=
     failed = False
     for folder in due_posts(root, now, max_late_hours):
         try:
+            pending = folder / ".sending"
+            if os.path.lexists(pending):
+                raise ValueError("Unresolved send marker; inspect channel before retrying")
             actions = plan(folder, chat_id if send else "dry-run")
             print(f"{folder.name}: {', '.join(method for method, _, _ in actions)}")
             if send:
-                pending = folder / ".sending"
                 # Exclusive marker guards against concurrent sends and ambiguous retries.
                 with pending.open("x", encoding="utf-8") as marker:
                     marker.write(now.isoformat() + "\n")
-                if (folder / ".published").exists():
+                if os.path.lexists(folder / ".published"):
                     pending.unlink()
                     continue
                 for method, fields, files in actions:
                     request(token, method, fields, files)
-                (folder / ".published").write_text(now.isoformat() + "\n", encoding="utf-8")
+                with (folder / ".published").open("x", encoding="utf-8") as marker:
+                    marker.write(now.isoformat() + "\n")
                 pending.unlink()
         except Exception as exc:
             failed = True

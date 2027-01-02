@@ -18,7 +18,7 @@ python autopost.py --posts posts
 python -m unittest discover -s tests -v
 ```
 
-The preview prints planned API methods, not message content. It does not send or write publication markers. Add JPG/PNG/WebP images, MP4/MOV video or PDF files to the dated folder to include them. Use plain text; HTML parsing is not enabled. At most 10 media files per post and 4096 text characters are accepted.
+The preview prints planned API methods, not message content. A post with an unresolved .sending marker is reported as a failure in preview, rather than appearing ready to publish. It does not send or write publication markers. Add JPG/PNG/WebP images, MP4/MOV video or PDF files to the dated folder to include them. Use plain text; HTML parsing is not enabled. At most 10 media files per post and 4096 text characters are accepted.
 
 ## Sending to your own Telegram channel
 
@@ -34,11 +34,11 @@ To schedule it, use your own system scheduler. UTC+7 is the default; change with
 
 ## Failure recovery
 
-If a send fails or is interrupted, .sending remains in the folder. This intentionally prevents automatic retries that might duplicate a partly published post. Inspect your own channel before clearing the marker. .published records completion of all operations. Use a single scheduled worker, and do not edit or remove markers while it runs.
+If a send fails or is interrupted, .sending remains in the folder. This intentionally prevents automatic retries that might duplicate a partly published post. Inspect your own channel before clearing the marker. .published records completion of all operations. Use a single scheduled worker, and do not edit or remove markers while it runs. Markers provide conservative local protection, not guaranteed exactly-once delivery over the network. If you restore or move the queue, preserve its markers. Keep the queue in a directory that only trusted publishers can write.
 
 ## Scope
 
-This is a separate community-oriented implementation, not a replacement for the original deployment. Threads/Instagram, pinned posts and GitHub Actions are outside this initial version. Unit tests mock network calls; real Telegram API integration has not been tested here.
+This is a separate community-oriented implementation, not a replacement for the original deployment. Threads/Instagram, pinned posts and hosted publishing workflows are outside this initial version. The standalone CI template in .github/workflows/ci.yml runs unit tests only when this directory is exported as a repository root; it does not publish posts. Unit tests mock network calls; real Telegram API integration has not been tested here.
 
 ## License
 

@@ -74,6 +74,31 @@ class AutopostTests(unittest.TestCase):
         self.assertEqual(run(self.root, self.now, True, "fake", "fake", request=request), 1)
         request.assert_not_called()
 
+    def test_partial_failure_blocks_retry_and_dry_run(self):
+        folder = self.post()
+        (folder / "report.pdf").touch()
+        request = Mock(side_effect=[{"ok": True}, RuntimeError("ambiguous second call")])
+        self.assertEqual(run(self.root, self.now, True, "fake", "fake", request=request), 1)
+        self.assertEqual(request.call_count, 2)
+        self.assertTrue((folder / ".sending").exists())
+        self.assertFalse((folder / ".published").exists())
+        request.reset_mock()
+        self.assertEqual(run(self.root, self.now, request=request), 1)
+        request.assert_not_called()
+
+    def test_published_symlink_is_never_written_through(self):
+        folder = self.post()
+        target = self.root / "outside-marker"
+        try:
+            (folder / ".published").symlink_to(target)
+        except (OSError, NotImplementedError):
+            self.skipTest("Symlink not supported on this system")
+        self.assertEqual(due_posts(self.root, self.now), [])
+        request = Mock()
+        self.assertEqual(run(self.root, self.now, True, "fake", "fake", request=request), 0)
+        request.assert_not_called()
+        self.assertFalse(target.exists())
+
     def test_send_needs_credentials(self):
         with self.assertRaises(ValueError):
             run(self.root, self.now, True)
